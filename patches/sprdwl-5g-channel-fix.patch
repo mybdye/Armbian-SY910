@@ -1,0 +1,51 @@
+--- a/unisocwifi/cfg80211.c
++++ b/unisocwifi/cfg80211.c
+@@ -2394,7 +2394,33 @@
+ 		} else
+ #endif
+ 		{
+-			wl_ndev_log(L_DBG, ndev, "No channel specified!\n");
++			/* 没有信道提示时，按 BSSID 从扫描缓存反查信道再下发；
++			 * 否则 con.channel 保持 0，固件 rf_marlin 断言
++			 * (IS_2G_CHANNEL(ch) || IS_5G_CHANNEL(ch)) 失败直接自毁。 */
++			struct cfg80211_bss *bss = NULL;
++
++			if (sme->bssid)
++				bss = cfg80211_get_bss(wiphy, NULL, sme->bssid,
++						       sme->ssid, sme->ssid_len,
++						       IEEE80211_BSS_TYPE_ANY,
++						       IEEE80211_PRIVACY_ANY);
++			if (!bss && sme->bssid_hint)
++				bss = cfg80211_get_bss(wiphy, NULL, sme->bssid_hint,
++						       sme->ssid, sme->ssid_len,
++						       IEEE80211_BSS_TYPE_ANY,
++						       IEEE80211_PRIVACY_ANY);
++			if (bss) {
++				con.channel =
++				    ieee80211_frequency_to_channel(bss->channel->center_freq);
++				wl_ndev_log(L_DBG, ndev,
++					    "channel %d from bss lookup\n", con.channel);
++				cfg80211_put_bss(wiphy, bss);
++#ifdef STA_SOFTAP_SCC_MODE
++				intf->sta_home_channel = con.channel;
++#endif
++			} else {
++				wl_ndev_log(L_ERR, ndev, "No channel specified!\n");
++			}
+ 		}
+ 	} else {
+ 		con.channel =
+@@ -2459,6 +2485,13 @@
+ 	vif->sm_state = SPRDWL_CONNECTING;
+ 	state_published = true;
+ 
++	/* 兜底：仍然拿不到信道就拒绝下发，避免把 channel=0 交给固件 */
++	if (!con.channel) {
++		wl_ndev_log(L_ERR, ndev, "%s refuse: no channel\n", __func__);
++		ret = -EINVAL;
++		goto err;
++	}
++
+ 	ret = sprdwl_connect(vif->priv, vif->ctx_id, &con);
+ 	if (ret)
+ 		goto err;

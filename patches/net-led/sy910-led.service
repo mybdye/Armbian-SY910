@@ -1,0 +1,8 @@
+[Unit]
+Description=SY910 网络状态灯（一次性复检）
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sy910-led.sh

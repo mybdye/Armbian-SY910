@@ -1,0 +1,8 @@
+a46555eedb74f1137d4238ea5c14aa1d images/boot.img.gz
+7ba5084dddfc8c0ef0065139c338a9ac images/root.img.gz
+a689bdb80a6b7c8885c41755089f42b8 tools/rkdeveloptool
+eb24cb0a813efe86ba5749585b16a1e2 tools/rk3528_spl_loader_v1.07.104.bin
+d2e4477572ac667a50300cff250d4bab dtb/fix25.dtb
+8c3c562b6725c678bec3750a4b54ea8e dtb/fix29.dtb
+d202a098ac5d54f7047768216d9d6ec5 dtb/fix30.dtb
+add8c17b847137437cd3b92e26dc5133 dtb/fix31.dtb

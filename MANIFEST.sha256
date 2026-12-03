@@ -1,0 +1,3 @@
+# 分区级校验（解压后的 sha256；v1.0.2 为文件级更新，不以“与设备分区相等”为判据）
+f174f21dca72632a87ea726e3e43f9904a5e4fb42d0d91e681593cfe1deb6d06  mmcblk0p1 (images/boot.img.gz 解压后，535822336 B)
+8ead59e6340cb6b8786a7a6b672c5afc131ecd1d5437481bbc9e9276d943013a  mmcblk0p2 (images/root.img.gz 解压后，7096745472 B)

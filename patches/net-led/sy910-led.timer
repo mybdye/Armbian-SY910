@@ -1,0 +1,10 @@
+[Unit]
+Description=SY910 网络状态灯 30s 复检
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

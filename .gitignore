@@ -1,0 +1,16 @@
+# 镜像体积过大，只走 Release，不进 Git
+images/*.img.gz
+# 历史镜像备份（*.old-日期），同样不进 Git
+images/*.old-*
+images/*.img
+# macOS
+.DS_Store
+._*
+# 临时产物
+*.tmp
+*.log
+# check-image.sh 随仓库发布；verify.sh 是作者本地旧脚本
+/verify.sh
+
+# 仓库自身打包产物（本地分发用，不进 Git）
+/Armbian-SY910-仓库.zip

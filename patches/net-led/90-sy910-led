@@ -1,0 +1,8 @@
+#!/bin/sh
+# NetworkManager dispatcher：链路/连通性变化时立即刷灯（零轮询）
+# 参数：$1=接口名  $2=事件
+case "$2" in
+    interface-up|interface-down|connectivity-change|down|up) ;;
+    *) exit 0 ;;
+esac
+[ -x /usr/local/bin/sy910-led.sh ] && exec /usr/local/bin/sy910-led.sh

@@ -20,8 +20,8 @@
 
 1. [快速开始](#快速开始)
 2. [镜像与校验](#镜像与校验)
-3. [硬件规格](#硬件规格)
-4. [系统能力](#系统能力)
+3. [镜像内容](#镜像内容)
+4. [硬件规格](#硬件规格)
 5. [已修复问题](#已修复问题)
 6. [已知问题](#已知问题)
 7. [仓库结构](#仓库结构)
@@ -106,6 +106,58 @@ nmcli device wifi connect "你的SSID" password "你的密码"
 
 v1.0.2 是在已清理的 v1.0.1 镜像上做文件级更新后重压的**完整分区镜像**，不再宣称与源设备分区逐字节相同。校验以 `MANIFEST.md5`、`MANIFEST.sha256` 和 `check-image.sh` 为准；完整 SHA256 见 [docs/RELEASE.md](docs/RELEASE.md)。
 
+## 镜像内容
+
+这一节只描述**镜像里实际有什么**；为什么这样改，见后面的“已修复问题”。按“系统底座 → 启动/内核 → 无线/蓝牙 → 网络/登录 → USB/状态灯 → 显示/媒体 → 存储/日志”排列。
+
+### 1. 系统底座
+
+- Armbian-unofficial 26.11.0-trunk trixie（Debian 13），aarch64。
+- `mmcblk0p1` boot：512MB，起始 LBA **32768**；`mmcblk0p2` rootfs：7GB，起始 LBA **1081344**。
+- 写入的是完整 rootfs 分区镜像；首次开机不 fsck、不扩容，正常挂载后约 1 分钟到登录界面。
+- 默认账号 `root` / `1234`；首次登录后立即执行 `passwd`。
+
+### 2. 启动与内核
+
+- 内核 `6.12.81-rk35xx-ophub`（aarch64）。
+- boot 内 `rk3528-demo4-ddr4-v10-linux.dtb` 为 `fix31`：保留 `ir`（WiFi 红灯）、`net-green`（WiFi 白灯）、`pwr-green`（电源白灯），删除 `net-red` LED 节点。
+- `gpio4_13` 改为 `gpio-hog`，`line-name="gm8220-reset"`，开机即释放 GM8220S HUB 复位。
+- HDMI 固定注入 `edid/1920x1080.bin`，避免 DDC 读不到 EDID 时回落到 720×576。
+
+### 3. 无线与蓝牙
+
+- `wcnmodem.bin`：匹配 UWE5621DS 的原厂固件，不再使用会把芯片打挂的通用版本。
+- `wifi_56630001_3ant.ini`：6914 B 原厂版，`TPC_mode = 1`，对应 UWE5621DS 的三天线配置。
+- `/etc/modprobe.d/cfg80211.conf`：固定 `options cfg80211 ieee80211_regdom=CN`，保留 5GHz 149–165 信道。
+- `sprdwl_ng.ko`：去调试符号版，含 5GHz `channel=0` 修复。
+- `uwe5622_bsp_sdio`：重编去掉 `sdiohal_cp_sleep_wakeup entry` 刷屏。
+- 蓝牙：`bt_configure_pskey.ini` 已修正 Park 位；`bt-agent` 常驻处理无屏幕设备配对。
+
+### 4. 网络与登录
+
+- NetworkManager 接管 `wlan0`；`wlan-managed.service` 在开机 30 秒内自愈。
+- USB gadget `usb0` 固定 `10.10.10.2/24`；蓝色 3.0 口接电脑后可直接 `ssh root@10.10.10.2`。
+- 镜像不带 SSH 主机密钥；`ssh-host-keys.service` 在 sshd 启动前执行 `ssh-keygen -A`。
+- 无线配置留空，首次开机后用 `nmcli` 自行配网。
+
+### 5. USB 与状态灯
+
+- 蓝色 3.0 口固定 `dr_mode="peripheral"`，作 gadget；两个 2.0 口经 GM8220S HUB 作 host，可同时工作。
+- 状态灯由 NetworkManager dispatcher `90-sy910-led` 事件触发，`sy910-led.timer` 每 30 秒复检；无常驻轮询进程。
+- `net-red` 不是灯，是 HUB 复位；`fix31` 后由 `gpio-hog` 管理，不再依赖 `usb-hub-reset.service`。
+
+### 6. 显示与媒体
+
+- HDMI 输出 1920×1080p60；本板 DDC 线路读不到显示器 EDID，因此由内核固定注入。
+- 硬件编解码走 Rockchip MPP 厂商栈（`/dev/mpp_service`），镜像内带 `librockchip_mpp`；没有 `/dev/video*` 是正常的。
+- 720p 实测：HEVC 解码 795fps、H.264 解码 92.9fps、HEVC 编码 106.7fps、H.264 编码 98.6fps。
+
+### 7. 存储与日志
+
+- `/var/log` 挂 zram，减少 eMMC 写入。
+- `disk-guard.service` + `disk-guard.timer` 定时兜底，根分区空间不足时清理并记录。
+- 串口日志刷屏已去除，日常启动不再持续占串口。
+
 ## 硬件规格
 
 | 项目 | 规格 |
@@ -117,42 +169,6 @@ v1.0.2 是在已清理的 v1.0.1 镜像上做文件级更新后重压的**完整
 | USB | 蓝色 USB-A 3.0 ×1（device/gadget）<br>USB-A 2.0 ×2（经 GM8220S HUB，host） |
 | 其它 | Type-C（仅供电，不走数据）、HDMI、无 TF 卡槽 |
 | 调试口 | 板载 4 孔 UART 排针，**G-T-R-V**（115200 8N1），详见 [docs/刷机指南.md](docs/刷机指南.md#12-串口调试口) |
-
-## 系统能力
-
-### 系统与分区
-
-- Armbian-unofficial 26.11.0-trunk trixie（Debian 13），内核 `6.12.81-rk35xx-ophub`（aarch64）。
-- `mmcblk0p1` boot：512MB，起始 LBA **32768**。
-- `mmcblk0p2` rootfs：7GB，起始 LBA **1081344**，写入的是完整分区镜像。
-
-### 网络
-
-- 板载 WiFi 支持 2.4GHz 与 5GHz；5GHz 的 149–165 信道已通过 `cfg80211` 固定 `CN` 解开。
-- 蓝牙支持配对与连接，无屏幕设备由常驻 `bt-agent` 处理配对。
-- USB gadget 网卡固定为 `usb0` / `10.10.10.2/24`，用于首次免 WiFi 登录。
-- 没有 RJ45；需要有线网络时使用 USB 网卡。
-
-### USB
-
-- 蓝色 3.0 口：固定 `dr_mode="peripheral"`，作 gadget 使用；切 host 会掐断 gadget，必须重启恢复。
-- 两个 2.0 口：经 GM8220S HUB，可同时挂两个设备。
-- HUB 复位脚是 `gpio4_13`（`net-red`），不是状态灯；v1.0.2 用 `gpio-hog` 在开机时拉高释放复位。
-
-### 状态灯
-
-| 灯 | 颜色 | GPIO | 说明 |
-|---|---|---|---|
-| WiFi | 白 | `net-green` / gpio4_16 | WiFi 已连接 |
-| WiFi | 红 | `ir` / gpio4_15 | WiFi 未连接或配网中 |
-| 电源 | 白 | `pwr-green` / gpio4_17 | 电源指示 |
-| `net-red` | — | gpio4_13 | **不是灯**，是 GM8220S HUB 复位 |
-
-### 显示与媒体
-
-- HDMI 输出 1920×1080p60；本板 DDC 读不到显示器 EDID，内核固定注入 `edid/1920x1080.bin`。
-- 硬件编解码走 Rockchip MPP 厂商栈（`/dev/mpp_service`），没有 `/dev/video*` 是正常的。
-- 720p 实测：HEVC 解码 795fps、H.264 解码 92.9fps、HEVC 编码 106.7fps、H.264 编码 98.6fps。
 
 ## 已修复问题
 

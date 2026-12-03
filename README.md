@@ -122,7 +122,6 @@ v1.0.2 是在已清理的 v1.0.1 镜像上做文件级更新后重压的**完整
 - 内核 `6.12.81-rk35xx-ophub`（aarch64）。
 - boot 内 `rk3528-demo4-ddr4-v10-linux.dtb` 为 `fix31`：保留 `ir`（WiFi 红灯）、`net-green`（WiFi 白灯）、`pwr-green`（电源白灯），删除 `net-red` LED 节点。
 - `gpio4_13` 改为 `gpio-hog`，`line-name="gm8220-reset"`，开机即释放 GM8220S HUB 复位。
-- HDMI 固定注入 `edid/1920x1080.bin`，避免 DDC 读不到 EDID 时回落到 720×576。
 
 ### 3. 无线与蓝牙
 

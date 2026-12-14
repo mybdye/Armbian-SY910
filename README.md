@@ -53,7 +53,7 @@ softwareupdate --install-rosetta
 2. 用镊子短接主板背面两个圆形焊盘；Maskrom 触点位置见 [docs/刷机指南.md](docs/刷机指南.md)。
 3. 保持短接，同时插上电源。USB 线接蓝色 3.0 口，另一端接电脑。
 4. 短接保持 1~2 秒后松开。
-5. 此时盒子处于 Maskrom，屏幕无显示；电脑上 `rkdeveloptool ld` 能看到设备。
+5. 此时盒子处于 Maskrom，设备Wi-Fi和电源状态灯不亮（亮就代表没进入maskrom）；电脑上 `rkdeveloptool ld` 能看到设备。
 
 ### 3. 校验镜像
 
